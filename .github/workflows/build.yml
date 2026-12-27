@@ -273,7 +273,10 @@ jobs:
           DISTROS: ${{ needs.resolve.outputs.distros }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find dist -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) | sort)
+          # (what the installer of Retrobox compares with the version that is installed)
+          tar -xzOf dist/retrobox-mangohud-x86_64.tar.gz retrobox-mangohud/component.ini |
+            sed -n 's/^version = //p' > dist/VERSION
+          mapfile -t files < <(find dist -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name VERSION \) | sort)
           printf '%s\n' "${files[@]}"
           # SHA256SUMS lists every package by bare file name; the installer at
           # https://retroboxproject.github.io verifies downloads against it.

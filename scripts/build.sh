@@ -11,12 +11,8 @@
 #   with_xnvctrl=disabled          no proprietary-driver X dependency
 #   mangoplot=disabled             upstream's log-plotting script: it needs python,
 #                                  numpy, matplotlib and a Qt backend, none of which
-#                                  Retrobox uses, and its `#!/usr/bin/env python`
-#                                  shebang is rejected by rpmbuild on Fedora
+#                                  Retrobox uses
 # Only 64-bit is built: retrobox wraps 64-bit emulators only.
-#
-# Environment: MICROARCH  baseline (default) or v3, see common.sh. Each level
-#                         uses its own build directory, SRC/build-<MICROARCH>.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
@@ -25,12 +21,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 
 SRC="${1:?usage: build.sh SRC}"
 SRC="$(cd "${SRC}" >/dev/null 2>&1 && pwd -P)"
-BUILD="${SRC}/build-${MICROARCH}"
-
-# meson takes its c_args / cpp_args from these at configure time, for the
-# subprojects (imgui, spdlog, ...) too.
-export CFLAGS="${CFLAGS:+${CFLAGS} }${MARCH_FLAGS}"
-export CXXFLAGS="${CXXFLAGS:+${CXXFLAGS} }${MARCH_FLAGS}"
+BUILD="${SRC}/build"
 
 opts=(
     --prefix "${PREFIX}" --libdir "${LIBDIR_REL}" --buildtype=release
@@ -49,6 +40,5 @@ if grep -q "'mangoplot'" "${SRC}/meson_options.txt" 2>/dev/null; then
 fi
 
 meson setup "${BUILD}" "${SRC}" "${opts[@]}"
-verify_march "${BUILD}/compile_commands.json"
 ninja -C "${BUILD}"
 echo "build.sh: built ${BUILD}"

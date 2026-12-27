@@ -8,13 +8,7 @@ screen in the old games, in the emulators that cannot draw them. RetroArch does 
 
 ## Install
 
-There are packages for Debian, Ubuntu and Fedora, for PC and ARM. With Retrobox installed from its packages:
-
-```bash
-sudo apt install retrobox-mangohud      # or: sudo dnf install retrobox-mangohud
-```
-
-In any other distribution, or if you prefer it without packages, with the tarball. The same line updates it:
+Retrobox's installer brings it. On its own, in any distribution, for PC and ARM (the same line updates it):
 
 ```bash
 curl -fsSL "https://github.com/RetroboxProject/retrobox-mangohud/releases/latest/download/retrobox-mangohud-$(uname -m).tar.gz" |
@@ -36,14 +30,13 @@ It has these options more than MangoHud, for the games of OpenGL and Vulkan:
 | `image_max_width` | Its width |
 
 ```bash
-env -u RETROBOX_MANGOHUD_DISABLE RETROBOX_MANGOHUD=1 \
-    MANGOHUD_CONFIG="background_image=$PWD/bezel.png" /opt/retrobox/libexec/mangohud/bin/mangohud ./game
+RETROBOX_MANGOHUD=1 XDG_DATA_DIRS="/opt/retrobox-mangohud/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+    MANGOHUD_CONFIG="background_image=$PWD/bezel.png" /opt/retrobox-mangohud/bin/mangohud ./game
 ```
 
-(The first line is for Vulkan, where it is off outside Retrobox so that it does not mix with your MangoHud. With the tarball,
-the program is in `/opt/retrobox-mangohud/bin`, and for Vulkan add `XDG_DATA_DIRS=/opt/retrobox-mangohud/share:/usr/share`.)
+(The first line is for Vulkan, where its layer is off outside Retrobox so that it does not mix with your MangoHud.)
 
-It is only for 64-bit games. The package needs `retrobox-core`, and its shortcut to show and hide the panel is
+It is only for 64-bit games. Its shortcut to show and hide the panel is
 <kbd>Right Shift</kbd> + <kbd>Undo</kbd>.
 
 ## Documentation

@@ -1,7 +1,7 @@
 # The licences
 
-What the packages have inside, and what to look at before adding anything. The full texts are in `licenses/`, and the packages
-install all of them.
+What it has inside, and what to look at before adding anything. The full texts are in `licenses/`, and all of them are
+installed.
 
 - **MangoHud** is MIT, and so is the patch of Retrobox (`0008`), which derives from it.
 - **The patches of Batocera** (`0001` to `0006`) are LGPL-3.0-or-later. Their terms are met because the patches are here and the

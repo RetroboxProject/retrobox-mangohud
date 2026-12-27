@@ -13,7 +13,7 @@ The build takes MangoHud as it is published and applies the files of `patches/` 
 | `0007` | Nicolas Adenis-Lamarre | What is needed to load pictures |
 | `0008` | Retrobox | The options `image`, `image_max_width` and `background_image` |
 
-Batocera has one more, `001-no-mangohud.json`, that is not needed: this package has a Vulkan layer of its own.
+Batocera has one more, `001-no-mangohud.json`, that is not needed: this one has a Vulkan layer of its own.
 
 ## A new version of MangoHud
 

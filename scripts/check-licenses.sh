@@ -5,7 +5,7 @@
 #                                       that meson has downloaded subprojects/)
 #
 # It checks that:
-#   * the licence files that stage.sh copies into the package exist;
+#   * the licence files that build-tarball.sh copies exist;
 #   * every subproject, every entry of include/ and modules/, every embedded
 #     font and every source file with a "Copyright" line is listed in
 #     packaging/licenses-reviewed.txt.

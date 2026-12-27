@@ -14,6 +14,14 @@ There are packages for Debian, Ubuntu and Fedora, for PC and ARM. With Retrobox 
 sudo apt install retrobox-mangohud      # or: sudo dnf install retrobox-mangohud
 ```
 
+In any other distribution, or if you prefer it without packages, with the tarball. The same line updates it:
+
+```bash
+curl -fsSL "https://github.com/RetroboxProject/retrobox-mangohud/releases/latest/download/retrobox-mangohud-$(uname -m).tar.gz" |
+    tar -xz && sudo retrobox-mangohud/install.sh
+sudo /opt/retrobox-mangohud/install.sh --uninstall      # to remove it
+```
+
 There is nothing to set up. Retrobox uses it by itself, and it does not touch the MangoHud of your system: they can both be
 installed.
 
@@ -32,7 +40,8 @@ env -u RETROBOX_MANGOHUD_DISABLE RETROBOX_MANGOHUD=1 \
     MANGOHUD_CONFIG="background_image=$PWD/bezel.png" /opt/retrobox/libexec/mangohud/bin/mangohud ./game
 ```
 
-(The first line is for Vulkan, where it is off outside Retrobox so that it does not mix with your MangoHud.)
+(The first line is for Vulkan, where it is off outside Retrobox so that it does not mix with your MangoHud. With the tarball,
+the program is in `/opt/retrobox-mangohud/bin`, and for Vulkan add `XDG_DATA_DIRS=/opt/retrobox-mangohud/share:/usr/share`.)
 
 It is only for 64-bit games. The package needs `retrobox-core`, and its shortcut to show and hide the panel is
 <kbd>Right Shift</kbd> + <kbd>Undo</kbd>.

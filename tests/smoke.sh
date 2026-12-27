@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Install the built package in a CLEAN container and check it.
+# Install the built package, or the tarball, in a CLEAN container and check it.
 #
 #   tests/smoke.sh PACKAGE_FILE
+#
+# The tarball is tried in Debian, with the only libraries that any desktop has.
 #
 # retrobox-core does not exist in any repository yet, so a stub package with
 # that name satisfies the dependency; everything else (library packages...)
@@ -38,7 +40,16 @@ case "${PKG}" in
         [[ "${PKG}" == *."${label}".rpm ]] || fail "the file name does not end in .${label}.rpm"
         [[ "$(rpm -qp --qf '%{ARCH}' "${PKG}")" == "${label}" ]] || fail "the rpm architecture is not ${label}"
         ;;
+    *.tar.gz)
+        [[ "${PKG}" == */retrobox-mangohud-"$(uname -m)".tar.gz ]] || fail "the file name does not end in -$(uname -m).tar.gz"
+        ;;
 esac
+
+PREFIX=/opt/retrobox/libexec/mangohud
+# The loader only looks in its own directories, so the manifest is installed
+# there; the library it points to stays in the private prefix.
+LAYER_DIR=/usr/share/vulkan/implicit_layer.d
+DOC=/usr/share/doc/retrobox-mangohud
 
 case "${PKG}" in
     *.deb)
@@ -79,14 +90,25 @@ SPEC
         fi
         FILES="$(rpm -qpl "${PKG}")"
         ;;
+    *.tar.gz)
+        PREFIX=/opt/retrobox-mangohud
+        LAYER_DIR="${PREFIX}/share/vulkan/implicit_layer.d"
+        DOC="${PREFIX}/share/doc/retrobox-mangohud"
+        COMPONENT=/usr/local/share/retrobox/components/mangohud
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            binutils libwayland-client0 libx11-6 libxkbcommon0
+        tar -xzf "${PKG}" -C "${STUB_DIR}"
+        # (twice: the second one is an update)
+        "${STUB_DIR}/retrobox-mangohud/install.sh"
+        "${STUB_DIR}/retrobox-mangohud/install.sh"
+        grep -qx 'version = [0-9.]*' "${COMPONENT}/component.ini" || fail "component.ini has no version"
+        FILES="$(find "${PREFIX}")"
+        ;;
     *) fail "unsupported package type: ${PKG}" ;;
 esac
 
-PREFIX=/opt/retrobox/libexec/mangohud
 LIBDIR="${PREFIX}/lib/mangohud/lib64"
-# The loader only looks in its own directories, so the manifest is installed
-# there; the library it points to stays in the private prefix.
-LAYER_DIR=/usr/share/vulkan/implicit_layer.d
 
 [[ -x "${PREFIX}/bin/mangohud" ]]   || fail "${PREFIX}/bin/mangohud missing or not executable"
 [[ -f "${LIBDIR}/libMangoHud.so" ]] || fail "libMangoHud.so missing from ${LIBDIR}"
@@ -104,18 +126,17 @@ if ! "${PREFIX}/bin/mangohud" env | grep -qE "^LD_PRELOAD=.*${LIBDIR}/libMangoHu
 fi
 
 # Licence notices must travel with the binary (checked in the package itself).
-DOC=/usr/share/doc/retrobox-mangohud
 for f in copyright BUILDINFO licenses/MIT.txt licenses/mangohud.LICENSE licenses/imgui.LICENSE.txt \
          licenses/spdlog.LICENSE licenses/Apache-2.0.txt licenses/elfhacks.NOTICE licenses/nvml.NOTICE \
          licenses/stb_image.NOTICE licenses/stb_image_resize2.NOTICE licenses/LGPL-3.0.txt; do
     grep -qxF "${DOC}/${f}" <<<"${FILES}" || fail "${DOC}/${f} is not in the package"
 done
 
-# Exactly one Retrobox Vulkan layer, enabled by RETROBOX_MANGOHUD, in the
-# loader's directory and nothing Vulkan left in the private prefix.
+# Exactly one Retrobox Vulkan layer, enabled by RETROBOX_MANGOHUD.
 layers=("${LAYER_DIR}"/RetroboxMangoHud.*.json)
 [[ ${#layers[@]} -eq 1 && -f "${layers[0]}" ]] || fail "expected one RetroboxMangoHud.*.json in ${LAYER_DIR}, found ${#layers[@]}"
-[[ ! -e "${PREFIX}/share/vulkan" ]] || fail "${PREFIX}/share/vulkan must not exist: the loader never looks there"
+[[ "${LAYER_DIR}" == "${PREFIX}"/* || ! -e "${PREFIX}/share/vulkan" ]] ||
+    fail "${PREFIX}/share/vulkan must not exist: the loader never looks there"
 layer="${layers[0]}"
 grep -q '"VK_LAYER_RETROBOX_MANGOHUD_overlay_' "${layer}" || fail "layer name is not the Retrobox one"
 grep -q '"RETROBOX_MANGOHUD": "1"' "${layer}" || fail "layer is not enabled by RETROBOX_MANGOHUD=1"
@@ -144,5 +165,10 @@ while IFS= read -r -d '' file; do
         fail "unresolved shared libraries in ${file}"
     fi
 done < <(find "${PREFIX}" -type f -print0)
+
+if [[ "${PKG}" == *.tar.gz ]]; then
+    "${PREFIX}/install.sh" --uninstall
+    [[ ! -e "${PREFIX}" && ! -L "${COMPONENT}" ]] || fail "--uninstall left something"
+fi
 
 echo "smoke.sh: OK (${PKG##*/})"

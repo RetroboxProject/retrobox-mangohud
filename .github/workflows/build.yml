@@ -1,8 +1,8 @@
 name: build
 
-# Builds retrobox-mangohud (.deb and .rpm) from upstream MangoHud plus
-# patches/*.patch, installs each package in a clean container, and publishes a
-# GitHub release.
+# Builds retrobox-mangohud (.deb, .rpm and, with build.sh, a tarball for any
+# distribution) from upstream MangoHud plus patches/*.patch, installs each one
+# in a clean container, and publishes a GitHub release.
 #
 #   - every two months, on the 13th (Jan, Mar, May, Jul, Sep, Nov): looks for
 #     the latest STABLE upstream release tag and tries to carry the patches over
@@ -30,9 +30,9 @@ on:
         default: true
   push:
     branches: [main]
-    paths: ['patches/**', 'scripts/**', 'packaging/**', 'tests/**', '.github/workflows/build.yml']
+    paths: ['patches/**', 'scripts/**', 'packaging/**', 'tests/**', 'build.sh', 'Dockerfile', '.github/workflows/build.yml']
   pull_request:
-    paths: ['patches/**', 'scripts/**', 'packaging/**', 'tests/**', '.github/workflows/build.yml']
+    paths: ['patches/**', 'scripts/**', 'packaging/**', 'tests/**', 'build.sh', 'Dockerfile', '.github/workflows/build.yml']
 
 permissions:
   contents: read
@@ -99,8 +99,8 @@ jobs:
           # including the set of distributions (a new release means a new build)
           # and this workflow, which decides what a release contains.
           inputs_hash="$({ cat patches/BASE patches/*.patch scripts/*.sh scripts/*.py licenses/*.txt \
-            packaging/copyright packaging/*.txt packaging/deb/* packaging/rpm/* \
-            .github/workflows/build.yml; \
+            packaging/copyright packaging/*.txt packaging/component.ini packaging/install.sh \
+            packaging/deb/* packaging/rpm/* build.sh Dockerfile .github/workflows/build.yml; \
             printf '%s' "${MATRIX}"; } | sha256sum | cut -c1-8)"
           # The tag carries the build date, which changes on every run, so what
           # tells whether this was already released is the suffix: the
@@ -218,8 +218,39 @@ jobs:
           file="$(find pkg -name "${GLOB}" | head -n1)"
           tests/smoke.sh "${file}"
 
+  # build.sh makes it in its own container, as in any computer
+  tarball:
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    name: tarball (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        env:
+          MH_REF: ${{ needs.resolve.outputs.ref }}
+          MH_BUILD_EPOCH: ${{ needs.resolve.outputs.build_epoch }}
+          ARCH: ${{ matrix.arch }}
+        run: ./build.sh "${ARCH}"
+
+      - name: Install and check
+        run: docker run --rm -v "${PWD}:/src:ro" -w /src debian:bookworm bash -c 'tests/smoke.sh dist/*.tar.gz'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-tarball-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: [resolve, build, test]
+    needs: [resolve, build, test, tarball]
     if: needs.resolve.outputs.publish == 'true' && needs.resolve.outputs.skip != 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -242,7 +273,7 @@ jobs:
           DISTROS: ${{ needs.resolve.outputs.distros }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find dist -type f \( -name '*.deb' -o -name '*.rpm' \) | sort)
+          mapfile -t files < <(find dist -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) | sort)
           printf '%s\n' "${files[@]}"
           # SHA256SUMS lists every package by bare file name; the installer at
           # https://retroboxproject.github.io verifies downloads against it.
@@ -256,13 +287,13 @@ jobs:
           files+=("${sums_dir}/SHA256SUMS")
           gh release create "${TAG}" --repo "${REPO}" --target "${GITHUB_SHA}" \
             --title "retrobox-mangohud ${REF} (${STAMP})" \
-            --notes "MangoHud ${REF} (\`${SHA}\`) with the patches in \`patches/\` applied. Built for ${DISTROS}, each for amd64 (x86_64) and arm64 (aarch64). Pick the file for your distribution and CPU: each family uses its own naming (name_version_arch.deb, name-version-release.dist.arch.rpm), and the version carries the UTC date and time of the build." \
+            --notes "MangoHud ${REF} (\`${SHA}\`) with the patches in \`patches/\` applied. Built for ${DISTROS}, each for amd64 (x86_64) and arm64 (aarch64). Pick the file for your distribution and CPU: each family uses its own naming (name_version_arch.deb, name-version-release.dist.arch.rpm), and the tarball, name-arch.tar.gz, is for any distribution. The version carries the UTC date and time of the build." \
             "${files[@]}"
 
   # When the scheduled run fails (typically a patch that no longer applies to
   # upstream), open an issue once instead of failing silently.
   notify:
-    needs: [resolve, build, test]
+    needs: [resolve, build, test, tarball]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
